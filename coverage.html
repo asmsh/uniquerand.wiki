@@ -1,0 +1,379 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>uniquerand: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/asmsh/uniquerand/uniquerand.go (86.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">// Package uniquerand provides a way for generating unique random numbers.
+package uniquerand
+
+import (
+        "math/rand"
+)
+
+// defRandSrc is the random generator used by default.
+// it's a function takes an integer, r, and returns a random number in range [0, r).
+var defRandSrc = rand.Intn
+
+// defRange is the default range used for the zero value of the Int.
+const defRange = 10
+
+const blockSize = 32
+
+const fullBlock = blockType((1 &lt;&lt; blockSize) - 1)
+
+type blockType = uint32
+
+// Int allows returning unique random numbers within a predefined range.
+// It depends on another source for randomness, keeps track of all generated
+// numbers, and makes sure that the returned number is unique.
+// The zero value produces unique numbers using math/rand in range [0, 10).
+type Int struct {
+        r   int         // range
+        c   int         // count
+        m   blockType   // block num 0 (default memory).
+        em  []blockType // block num 1+ (extra memory).
+        src func(r int) int
+}
+
+type Config struct {
+        // Range is the exclusive upper limit of the unique random number that could be
+        // generated, starting from 0.
+        // If not passed, the default range (10) is used.
+        Range int
+
+        // Src is the source of the random numbers.
+        // It's a function that takes the Range value, as r, and returns a non-negative
+        // pseudo-random number in the half-open interval [0,r).
+        // If not passed, math/rand.Intn is used.
+        Src func(r int) int
+}
+
+// NewInt creates a new [Int] from the provided [Config].
+func NewInt(c Config) *Int <span class="cov0" title="0">{
+        uri := &amp;Int{}
+        uri.Config(c)
+        return uri
+}</span>
+
+// Config readies the random generator to be used, according to the Config provided.
+// Each call discards any previous calls to either Config or Reset.
+func (uri *Int) Config(c Config) <span class="cov0" title="0">{
+        uri.Reset(c.Range)
+        uri.src = c.Src
+}</span>
+
+// Reset sets the range of the Int generator and resets all previous memory.
+// If the given range is less than or equal to zero, the default range (10) is used.
+// After calling Reset, the generator is ready to produce unique random numbers within
+// the specified range.
+// It doesn't change the randomness source.
+func (uri *Int) Reset(r int) <span class="cov8" title="1">{
+        if r &lt;= 0 </span><span class="cov8" title="1">{
+                r = defRange
+        }</span>
+
+        // reset the default fields
+        <span class="cov8" title="1">uri.r = r
+        uri.c = 0
+        uri.m = 0
+        uri.em = nil
+
+        // return if we don't need the extra memory
+        if r &lt;= blockSize </span><span class="cov8" title="1">{
+                return
+        }</span>
+
+        // allocate the extra memory
+        <span class="cov8" title="1">l := r / blockSize
+        if int(r%blockSize) == 0 </span><span class="cov8" title="1">{
+                l = l - 1
+        }</span>
+        <span class="cov8" title="1">if l != 0 </span><span class="cov8" title="1">{
+                uri.em = make([]blockType, l)
+        }</span>
+}
+
+// Range returns the current range of the Int generator, which is the exclusive
+// upper limit of the unique random number that could be generated, starting from 0.
+// If the range has been set (via Reset or Config), Range returns it.
+// If the range has not been set, or it has been set to zero or less, Range returns the
+// default range (10).
+//
+// Example:
+//
+//        uri := Int{}
+//        uri.Range() // returns 10 (default range)
+//        uri.Reset(100)
+//        uri.Range() // returns 100
+func (uri *Int) Range() int <span class="cov8" title="1">{
+        if uri.r &gt; 0 </span><span class="cov8" title="1">{
+                return uri.r
+        }</span>
+        <span class="cov0" title="0">return defRange</span>
+}
+
+// Count returns the number of used unique random numbers from the range so far.
+// Unique random numbers are generated using Get, and returned using Put.
+// At any time, Count() &lt;= Range().
+//
+// Example:
+//
+//        uri := Int{}
+//        uri.Count() // returns 0
+//        uri.Get() // generates a unique random number
+//        uri.Count() // returns 1
+//        uri.Put(1) // returns the unique random number
+//        uri.Count() // returns 0
+func (uri *Int) Count() int <span class="cov8" title="1">{
+        return uri.c
+}</span>
+
+// Used returns true if the unique number provided is currently consumed
+// from the specified range, or false otherwise.
+func (uri *Int) Used(num int) (ok bool) <span class="cov8" title="1">{
+        if num &lt; 0 || num &gt;= uri.Range() </span><span class="cov8" title="1">{
+                return false
+        }</span>
+
+        // Block Number, Memory Block, Target Mask, Masked Memory
+        <span class="cov8" title="1">_, _, _, mm := uri.has(num)
+
+        // num is already available (not consumed by Get)
+        if mm == 0 </span><span class="cov8" title="1">{
+                return false
+        }</span>
+        <span class="cov8" title="1">return true</span>
+}
+
+func (uri *Int) has(n int) (bn int, mb, tm, mm blockType) <span class="cov8" title="1">{
+        // get the Block Number
+        bn = n / blockSize
+
+        // get the respective Memory Block
+        mb = uri.m
+        if bn &gt; 0 </span><span class="cov8" title="1">{
+                mb = uri.em[bn-1]
+        }</span>
+
+        <span class="cov8" title="1">sv := n % blockSize     // Shift Value
+        tm = blockType(1 &lt;&lt; sv) // Target Mask
+        mm = mb &amp; tm            // Masked Memory
+        return</span>
+}
+
+// Get returns a unique random number within the specified range and true.
+// It returns 0 and false if the specified range ran out of unique numbers.
+// The range can be specified using either the Reset or the Config methods.
+// If no range is specified, the default range (10) is used.
+func (uri *Int) Get() (urn int, ok bool) <span class="cov8" title="1">{
+        randSrc := defRandSrc
+        if uri.src != nil </span><span class="cov0" title="0">{
+                randSrc = uri.src
+        }</span>
+
+        <span class="cov8" title="1">grn := randSrc(uri.Range()) // Generated Random Number
+
+        // Block Number, Memory Block, Target Mask, Masked Memory
+        bn, mb, tm, mm := uri.has(grn)
+
+        // Generated Random Number was not generated before
+        if mm == 0 </span><span class="cov8" title="1">{
+                // update the respective Memory Block
+                if bn &gt; 0 </span><span class="cov8" title="1">{
+                        uri.em[bn-1] = mb | tm
+                }</span> else<span class="cov8" title="1"> {
+                        uri.m = mb | tm
+                }</span>
+                <span class="cov8" title="1">urn = grn // Unique Random Number
+                uri.c++   // update the counter
+                return urn, true</span>
+        }
+
+        // Generated Random Number was generated before
+        <span class="cov8" title="1">return uri.getSlow()</span>
+}
+
+// getSlow is responsible for finding a unique number based on the current
+// state of the memory fields (m and em).
+// the number returned depends on the history of the generated numbers so far.
+func (uri *Int) getSlow() (urn int, ok bool) <span class="cov8" title="1">{
+        // quick check if the default memory block is already full.
+        if uri.m != fullBlock </span><span class="cov8" title="1">{
+                // loop over the default memory to find the first block that has a zero bit
+                for j := 0; j &lt; blockSize; j++ </span><span class="cov8" title="1">{
+                        tm := blockType(1 &lt;&lt; j) // current block's Target Mask
+                        mm := uri.m &amp; tm        // current block's Masked Memory
+                        if mm != 0 </span><span class="cov8" title="1">{
+                                continue</span> // the current bit is not zero
+                        }
+                        <span class="cov8" title="1">uri.m = uri.m | tm // update the respective Memory Block
+                        urn = j            // calculate the Unique Random Number
+                        if urn &lt; uri.Range() </span><span class="cov8" title="1">{
+                                uri.c++ // update the counter
+                                return urn, true
+                        }</span>
+                        <span class="cov8" title="1">return 0, false</span>
+                }
+        }
+
+        // loop over the extra memory to find the first block that has a zero bit
+        <span class="cov8" title="1">for i, m := range uri.em </span><span class="cov8" title="1">{
+                // skip this memory block if it's already full.
+                if m == fullBlock </span><span class="cov8" title="1">{
+                        continue</span>
+                }
+
+                // if this block is all 0s, simply set it to 1 and return
+                <span class="cov8" title="1">if m == 0 </span><span class="cov0" title="0">{
+                        uri.em[i] = 1       // update the respective Memory Block
+                        urn = i * blockSize // calculate the Unique Random Number
+                        urn += blockSize    // add the base default memory size
+                        uri.c++             // update the counter
+                        return urn, true
+                }</span>
+
+                // otherwise, search for the first 0 in this block
+                <span class="cov8" title="1">for j := 0; j &lt; blockSize; j++ </span><span class="cov8" title="1">{
+                        tm := blockType(1 &lt;&lt; j) // current block's Target Mask
+                        mm := m &amp; tm            // current block's Masked Memory
+                        if mm != 0 </span><span class="cov8" title="1">{
+                                continue</span> // the current bit is not zero
+                        }
+                        <span class="cov8" title="1">uri.em[i] = m | tm    // update the respective Memory Block
+                        urn = i*blockSize + j // calculate the Unique Random Number
+                        urn += blockSize      // add the base default memory size
+                        if urn &lt; uri.Range() </span><span class="cov8" title="1">{
+                                uri.c++ // update the counter
+                                return urn, true
+                        }</span>
+                        <span class="cov0" title="0">return 0, false</span>
+                }
+        }
+
+        <span class="cov8" title="1">return 0, false</span>
+}
+
+// Put marks the provided number as not used, allowing a previously generated number
+// to be generated again later via Get.
+// It returns true if the number was generated before, or false otherwise.
+func (uri *Int) Put(num int) (ok bool) <span class="cov8" title="1">{
+        if num &lt; 0 || num &gt;= uri.Range() </span><span class="cov8" title="1">{
+                return false
+        }</span>
+
+        // Block Number, Memory Block, Target Mask, Masked Memory
+        <span class="cov8" title="1">bn, mb, tm, mm := uri.has(num)
+
+        // num is already available (not consumed by Get)
+        if mm == 0 </span><span class="cov8" title="1">{
+                return false
+        }</span>
+
+        // update the respective Memory Block
+        <span class="cov8" title="1">if bn &gt; 0 </span><span class="cov8" title="1">{
+                uri.em[bn-1] = mb &amp;^ tm
+        }</span> else<span class="cov8" title="1"> {
+                uri.m = mb &amp;^ tm
+        }</span>
+
+        <span class="cov8" title="1">uri.c-- // update the counter
+        return true</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
